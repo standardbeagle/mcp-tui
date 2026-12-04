@@ -11,7 +11,8 @@ paths:
 
 # Testing Standards
 
-Tests trade off three things: **speed** (how long the loop takes), **fidelity** (how close the test is
+Tests are the verify step of the spec → implement → verify loop (see `performance.md`): they prove the
+spec's rules, in the domain's language, as fast as fidelity allows. They trade off three things: **speed** (how long the loop takes), **fidelity** (how close the test is
 to what a person or caller really does) and **reliability** (whether it passes and fails for the right
 reason, every time). No kind of test wins all three, so a suite is a mix, each kind used where it is
 strong.
