@@ -128,7 +128,8 @@ problem.
 1. **Make the application faster.** A slow test is often a slow product: the page, query or start-up
    the test waits on costs every user too.
 2. **Change the strategy: many parallel tests, each with an optimized setup.** The shared seed and
-   one-call setup helpers above, isolation instead of resets, and as many independent results taken from
+   one-call setup helpers above, isolation instead of resets, services configured for the run (indexes,
+   pre-sized logs and data files, memory, logging levels), and as many independent results taken from
    each setup as it can give.
 3. **Drop low-information and redundant tests:** a test that re-proves what another already proves, or
    that no plausible change could make fail.
@@ -140,6 +141,31 @@ problem.
 Before tuning, compare the missed number with what the binding resource can do. Ten times or more below
 it is a design problem to solve with the list above, not a number to tune toward. Never restate a time
 budget from a measured wall.
+
+## Test Infrastructure Is Part of the Work
+
+The harness, the fixtures, the seed and the services a suite runs against are product code for the
+loop: they are planned, built, reviewed and optimized like any other slice, never left to whoever trips
+over them.
+
+- **Everything a test makes, it removes.** Files, directories, databases and schemas, containers,
+  ports, browser contexts and child processes are cleaned up by the test or fixture that made them,
+  whether it passed, failed or was cancelled (a teardown, a `finally`, an exit trap, `--rm`).
+- **A guardrail backs every cleanup.** Teardown misses when a runner dies, so each resource also
+  carries something a reaper can act on: a label naming the run that owns it, a name prefix and an age
+  limit, a TTL, a quota. A scheduled sweep removes what no live run owns, and a resource that keeps
+  coming back names the test that leaks it. A temp folder that fills a disk in an afternoon is a
+  missing guardrail, not bad luck.
+- **Dependencies are configured for how the tests use them.** A database, queue or service set up
+  for production is wrong for a test run: before a big run, rebuild or defragment the indexes the seed
+  needs, expand the log file and pre-allocate data space so the run never waits on growth, size memory,
+  pools and caches for the run's parallelism, and turn off what a throwaway store does not need
+  (durable flushes, replication, full recovery logging) where the test does not depend on it.
+- **Logging is tuned for the run.** Quiet by default, so a run is not paying to write logs nobody
+  reads; full detail kept for a failing test, so a failure is diagnosable without a rerun.
+- **Memory is tuned, not hoped for.** Measure what each worker, browser and service takes, set the
+  parallelism and the services' limits from it, and let the run fail fast with a clear message
+  instead of swapping.
 
 ## A Test Worth Keeping
 

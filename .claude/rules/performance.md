@@ -43,10 +43,12 @@ Test extensively *and* fast by putting each check in the cheapest kind of test t
 To make a suite faster, in this order:
 
 1. **Optimize the application.** A slow test is often a slow product.
-2. **Change the test strategy:** many parallel tests with optimized setup (a shared read-only seed, one-call setup helpers, isolation instead of resets), each taking as many independent results from its setup as it can.
+2. **Change the test strategy:** many parallel tests with optimized setup (a shared read-only seed, one-call setup helpers, isolation instead of resets, dependencies configured for the run: indexes rebuilt, logs and data files pre-sized, memory and logging tuned), each taking as many independent results from its setup as it can.
 3. **Drop low-information and redundant tests.**
 4. **Redesign the application so the test is pointless:** make the wrong state unrepresentable (a type, a constraint, a declarative rule).
 5. **Move cases to cheaper kinds:** replace several browser tests with one browser test plus integration and unit tests.
+
+Test infrastructure is part of the work: everything a test creates (files, databases, containers, processes) is cleaned up by what created it, with a guardrail behind it (an owner label, an age limit, a scheduled reaper) for when teardown is skipped. See `testing.md`.
 
 Compare a missed number with what the binding resource (usually the browser and memory) can do before tuning; never skip a slow test or restate a time budget from a measured wall.
 
