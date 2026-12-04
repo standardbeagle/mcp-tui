@@ -83,17 +83,20 @@ Record real responses once and replay them in CI:
 |---|---|---|
 | unit | speed and reliability: pure logic (parsing, rounding, rates, state rules), thousands of cases a second | fidelity: proves the function, not the product |
 | end to end without a browser (API or CLI, as each role) | rules, refusals, permissions and boundaries through the real stack, fast enough to grind through cases | anything that exists only in the browser |
-| browser | fidelity for what exists only in the browser: a whole journey, JS-heavy interactions (drag, focus, timers, inline editing), how the screen looks | speed and reliability: slow, memory-hungry, timing makes it flaky |
+| browser | fidelity for what exists only in the browser: JS-heavy interactions (drag, focus, timers, inline editing), how the screen looks | speed and reliability: slow, memory-hungry, timing makes it flaky |
 | visual check (a person or agent compares the screen to its design) | whether it looks right, which no assertion proves | it judges, so once per screen, not per case |
 
-So browser tests are **few and long**: each walks a whole happy path and passes through the front end's
-JS-heavy parts on the way. Details and edge cases go below the browser. A browser test is right for a
-case that exists only in the browser, and wrong for grinding through cases: a browser iterating through
-a hundred grid configurations, or triggering every validation on a 20-field form, is a disaster that a
-unit or API test runs in milliseconds. "End to end" does not mean a browser test per feature: a new
-feature's journey usually becomes a step in an existing browser journey, and its rules are proven end to
-end through the API. A product with a designed look is not done until its screens have been compared to
-the design; green tests alone do not show that.
+So browser tests are **few and dense**. Each checks results only the browser can give (a drag lands,
+focus moves, a timer ticks, an inline edit saves, the screen shows what the data says), as many of them
+as one setup allows. A custom setup function puts the test straight into the state it checks, with its
+data arranged through the API or SQL and its sign-in by token, instead of clicking its way there; that
+is the preferred way to keep a browser test short. Rules, details and edge cases go below the browser:
+a browser iterating through a hundred grid configurations, or triggering every validation on a 20-field
+form, is a disaster that a unit or API test runs in milliseconds. "End to end" does not mean a browser
+test per feature: a feature's browser-only results usually join an existing browser test whose setup
+already reaches that state, and its rules are proven end to end through the API. A product with a
+designed look is not done until its screens have been compared to the design; green tests alone do not
+show that.
 
 ### Project-Specific E2E Configuration
 
@@ -117,10 +120,25 @@ problem.
   behaviour under test, and signs in by a token except in the test of sign-in itself.
 - **One server and one browser per run**, a fresh browser context per test, tiers in parallel as far as
   memory allows.
-- **A slow test is redesigned, not skipped or tuned around.** When a test or suite misses a number,
-  compare it with what the binding resource can do first. Ten times or more below that is a design
-  problem: remove the per-test cost. Never restate a time budget from a measured wall, and never write a
-  suite's time budget into a product spec as a requirement whose overrun is a defect.
+- Never write a suite's time budget into a product spec as a requirement whose overrun is a defect.
+
+## Making a Suite Faster, in This Order
+
+1. **Make the application faster.** A slow test is often a slow product: the page, query or start-up
+   the test waits on costs every user too.
+2. **Change the strategy: many parallel tests, each with an optimized setup.** The shared seed and
+   one-call setup helpers above, isolation instead of resets, and as many independent results taken from
+   each setup as it can give.
+3. **Drop low-information and redundant tests:** a test that re-proves what another already proves, or
+   that no plausible change could make fail.
+4. **Redesign the application so the test is pointless:** make the wrong state unrepresentable (a type,
+   a constraint, a declarative rule) and delete the test that guarded it.
+5. **Move cases from costly kinds to cheap ones:** replace several browser tests with one browser test
+   plus integration and unit tests for the rest.
+
+Before tuning, compare the missed number with what the binding resource can do. Ten times or more below
+it is a design problem to solve with the list above, not a number to tune toward. Never restate a time
+budget from a measured wall.
 
 ## A Test Worth Keeping
 

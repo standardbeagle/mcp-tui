@@ -1,5 +1,5 @@
 ---
-description: TDD discipline — RED/GREEN/REFACTOR cycle, slicing by risk and repetition, test distribution, few long smoke journeys
+description: TDD discipline — RED/GREEN/REFACTOR cycle, slicing by risk and repetition, test distribution, few dense browser tests
 paths:
   - "**/*.test.*"
   - "**/*.spec.*"
@@ -91,18 +91,18 @@ Maintain balanced test coverage across these tiers:
 
 Count tests in each changed feature and verify distribution. Significant deviation signals missing coverage.
 
-## Smoke Tests — Few, Long, Highest Fidelity
+## Smoke and Browser Tests — Few, Dense, Highest Fidelity
 
 Smoke tests prove the system is fundamentally operational, at the highest fidelity: real UI, real
 backend, real database, no mocks of anything the product owns (external APIs replay).
 
-- **One per headline journey**, not one per feature: each walks a whole happy path and passes through
-  the JS-heavy parts of the front end on the way. A new feature usually adds steps to an existing
-  journey rather than a new smoke test.
-- **Written early**: the journey a slice completes is RED before the slice and GREEN at its end.
-- Data the journey needs is arranged by test helpers through the API or SQL, never by clicking through
-  the app; sign in by token except in the test of sign-in itself.
-- Edge cases and rules do not belong here; they go in unit and API tests (see `testing.md`).
+- **Few and dense**: each checks results only the browser can give, as many as one setup allows. A new
+  feature's browser-only results usually join an existing browser test whose setup reaches that state.
+- **Short by setup**: a custom setup function arranges data through the API or SQL and signs in by token
+  (except in the test of sign-in itself), so the test starts at the state it checks instead of clicking
+  its way there.
+- **Written early**: a slice's browser checks are RED before the slice and GREEN at its end.
+- Rules and edge cases do not belong here; they go in unit and API tests (see `testing.md`).
 - Smoke test failure means STOP DEPLOYMENT — the system is broken.
 
 ## Test Quality Rules
