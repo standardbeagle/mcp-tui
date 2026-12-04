@@ -1,5 +1,5 @@
 ---
-description: TDD discipline — RED/GREEN/REFACTOR cycle, vertical slices, test distribution, smoke tests
+description: TDD discipline — RED/GREEN/REFACTOR cycle, slicing by risk and repetition, test distribution, few long smoke journeys
 paths:
   - "**/*.test.*"
   - "**/*.spec.*"
@@ -55,41 +55,29 @@ Clean up code while ALL tests stay GREEN.
 - A test that was never seen RED before GREEN
 - Skipping the RED verification step
 
-## Vertical Slices — Not Horizontal Layers
+## Slices: Cut Where the Risk and the Repetition Are
 
-Implement features as complete vertical slices through all layers, not horizontal layers across features.
-
-### Vertical (Correct)
-
-Each slice delivers a working feature:
+The default is a **vertical slice**: one behaviour through every layer it needs (validation, data, API,
+UI), so integration is proven at each step and every slice is demoable.
 
 ```
-Slice 1: User can create a post
-  → validation + database + API + response — all in one slice
-  → RED test for creation, GREEN implementation, REFACTOR
-
-Slice 2: User can view a post
-  → query + API + response — all in one slice
-  → RED test for retrieval, GREEN implementation, REFACTOR
+Slice 1: User can create a post   → validation + data + API + screen, RED/GREEN/REFACTOR
+Slice 2: User can view a post     → query + API + screen, RED/GREEN/REFACTOR
 ```
 
-### Horizontal (Forbidden)
+Vertical is a default, not a law. Build a **layer whole and first** when the layer is declarative or
+generated and the rest stands on it, or when many features repeat one shape:
 
-Building layers across all features:
+- A schema-plus-metadata backend (a platform that generates the API from the schema, such as BifrostQL
+  or Hasura): write the whole schema and its rules in one pass, proven by tests that sign in as each
+  role and check what it can read and write, then build screens on it.
+- Generic components (one grid, form or detail screen configured per table) built once, before the
+  screens that use them, rather than reinvented slice by slice.
 
-```
-Layer 1: Build all database models (no working feature)
-Layer 2: Build all API endpoints (still no working feature)
-Layer 3: Add all validations (features finally work, but integration untested)
-```
-
-### Why Vertical Wins
-
-- Delivers working features immediately
-- Validates integration at each step
-- Enables early feedback and demos
-- Reduces risk of late integration failures
-- Each slice is independently testable and deployable
+What stays wrong is a layer built **speculatively and unproven**: every model, then every endpoint, then
+every screen, with nothing tested end to end until the last layer lands. A layer built first must be
+proven on its own (its tests run against the real stack) and must be the layer the next slices actually
+need.
 
 ## Test Distribution Targets
 
@@ -103,19 +91,25 @@ Maintain balanced test coverage across these tiers:
 
 Count tests in each changed feature and verify distribution. Significant deviation signals missing coverage.
 
-## Smoke Tests — Highest Fidelity Always
+## Smoke Tests — Few, Long, Highest Fidelity
 
-Smoke tests verify the system is fundamentally operational. They MUST use the highest fidelity available.
+Smoke tests prove the system is fundamentally operational, at the highest fidelity: real UI, real
+backend, real database, no mocks of anything the product owns (external APIs replay).
 
-- **Always** full e2e — real UI, real backend, real database
-- **Never** mock, stub, or simulate any dependency in a smoke test
-- **Write first** — smoke test is RED before any implementation
-- **Verify last** — smoke test is the final GREEN confirmation
-- Smoke test failure means STOP DEPLOYMENT — the system is broken
+- **One per headline journey**, not one per feature: each walks a whole happy path and passes through
+  the JS-heavy parts of the front end on the way. A new feature usually adds steps to an existing
+  journey rather than a new smoke test.
+- **Written early**: the journey a slice completes is RED before the slice and GREEN at its end.
+- Data the journey needs is arranged by test helpers through the API or SQL, never by clicking through
+  the app; sign in by token except in the test of sign-in itself.
+- Edge cases and rules do not belong here; they go in unit and API tests (see `testing.md`).
+- Smoke test failure means STOP DEPLOYMENT — the system is broken.
 
 ## Test Quality Rules
 
-- Every test has a single clear assertion about one behavior
+- A test may assert several independent results of one behavior; each failure message says what broke
+- No long dependency chains between steps or tests: split them with setup helpers that build the
+  starting state, never by duplicating the same actions across tests
 - Tests describe behavior, not implementation — survive refactoring
 - Tests are independent — pass in any order, no shared mutable state
 - Tests are deterministic — same result every run
@@ -125,7 +119,9 @@ Smoke tests verify the system is fundamentally operational. They MUST use the hi
 
 ## When to Skip TDD
 
-TDD is mandatory for all logic. Skip ONLY for:
+What the design makes impossible (a type, a constraint, a declarative platform rule) needs no test, so
+prefer making a wrong state unrepresentable over a RED test for it. TDD is mandatory for all remaining
+logic. Skip ONLY for:
 
 - Pure UI layout changes with no logic
 - Configuration-only changes

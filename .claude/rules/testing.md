@@ -1,5 +1,5 @@
 ---
-description: Testing standards — fast tests, boundary mocks only, replay proxies, e2e coverage, pure functions
+description: Testing standards — speed, fidelity and reliability traded per test kind; provable over testable; boundary mocks only; fast by design, not by budget
 paths:
   - "**/*_test.go"
   - "internal/testutil/**"
@@ -11,42 +11,40 @@ paths:
 
 # Testing Standards
 
-## Speed Is Non-Negotiable
+Tests trade off three things: **speed** (how long the loop takes), **fidelity** (how close the test is
+to what a person or caller really does) and **reliability** (whether it passes and fails for the right
+reason, every time). No kind of test wins all three, so a suite is a mix, each kind used where it is
+strong.
 
-FAST tests are the number one priority. Every test must run quickly.
+**Both failures are real.** A two-hour test loop for a CRUD app is as broken as an unstyled mess that
+passes every unit and integration test. The first makes every change slow; the second proves the code
+while the product a person sees is wrong. Aim for a loop of seconds to a few minutes, and for tests that
+would fail if a person would see the product as broken.
 
-- Unit tests should complete in milliseconds, not seconds
-- If a test is slow, fix the test — do not skip it
-- Parallelize test suites where possible
-- ALL tests must pass before commit — no exceptions for pre-existing failures
-- Fix or report the actual root cause for every test failure
+- ALL tests pass before commit — no exceptions for pre-existing failures. Fix or report the root cause
+  of every failure.
 
-## Mock Only at System Boundaries
+## Design Decides How Testable, and How Provable, the Code Is
 
-Mock ONLY external resources at the edges of the system:
+The limit on a fast, faithful, reliable suite is usually the code's design, not the test tools.
 
-- **Mock**: APIs, databases, file systems, network calls, third-party services
-- **Do NOT mock**: Internal modules, utility functions, business logic, data transformations
-
-If you need a mock to test internal logic, the code needs refactoring — extract the logic into a pure function and test it directly.
-
-## Pure Functions for Unit Testing
-
-Prefer pure functions for testable logic:
-
-- **Extract logic into pure functions** — separate decisions from side effects
-- **Isolate side effects into action objects** — separate "decide what to do" (pure) from "do it" (side effects)
-- Test pure functions directly without mocks
-- Write tests for business logic without mocks when possible
+- **Provable beats testable.** What the design makes impossible needs no test: a type that cannot hold
+  an invalid value, a database constraint, a declarative rule (metadata, a schema, a state machine) the
+  platform enforces, a function total over its inputs, an enum instead of a string. Make a wrong state
+  unrepresentable rather than testing that it never happens; test what is left.
+- **Functional design and stateless functions.** Separate deciding from doing: a pure function computes
+  the decision from its inputs, and a thin shell performs the effects (database, network, clock, files).
+  The pure part is tested directly with thousands of cases a second and no mocks; the shell is small
+  enough for a few end-to-end tests.
 
 ```
-# Good: Pure function, easy to test
+# Good: pure decision, tested directly
 def calculate_discount(order_total, customer_tier):
     if customer_tier == "gold" and order_total > 100:
         return order_total * 0.15
     return 0
 
-# Bad: Side effects mixed with logic, requires mocks
+# Bad: decision tangled with effects, testable only through mocks
 def apply_discount(order_id):
     order = db.get_order(order_id)        # side effect
     customer = db.get_customer(order.cid)  # side effect
@@ -55,14 +53,22 @@ def apply_discount(order_id):
     db.save(order)                         # side effect
 ```
 
+## Mock Only at System Boundaries
+
+- **Mock**: external APIs, third-party services, the clock, email.
+- **Do NOT mock**: internal modules, utility functions, business logic, data transformations.
+- A local database is usually fast enough to use for real; prefer it to a mock.
+
+If you need a mock to test internal logic, the code needs refactoring — extract the logic into a pure
+function and test it directly.
+
 ## Replay Proxies for External APIs
 
-Use replay proxies to record real API responses and replay them in CI:
+Record real responses once and replay them in CI:
 
 - Use **live APIs** while writing and debugging tests locally
-- **Record** (snapshot) real responses for CI replay
-- Store recordings alongside tests in version control
-- Re-record when API contracts change
+- **Record** real responses for CI replay; store recordings beside the tests
+- Re-record when the API contract changes
 
 ### Project-Specific Replay Configuration
 
@@ -71,13 +77,23 @@ Use replay proxies to record real API responses and replay them in CI:
 - **Replay proxy tool**: `not configured`
 - **External services needing replay**: `none configured — MCP test servers run as local processes`
 
-## End-to-End Tests
+## Each Kind of Test Plays to Its Strength
 
-Every feature MUST include e2e tests as part of the implementation — not as a follow-up task.
+| kind | strong at | weak at |
+|---|---|---|
+| unit | speed and reliability: pure logic (parsing, rounding, rates, state rules), thousands of cases a second | fidelity: proves the function, not the product |
+| end to end without a browser (API or CLI, as each role) | rules, refusals, permissions and boundaries through the real stack, fast enough to grind through cases | anything that exists only in the browser |
+| browser | fidelity for what exists only in the browser: a whole journey, JS-heavy interactions (drag, focus, timers, inline editing), how the screen looks | speed and reliability: slow, memory-hungry, timing makes it flaky |
+| visual check (a person or agent compares the screen to its design) | whether it looks right, which no assertion proves | it judges, so once per screen, not per case |
 
-- e2e tests validate user-facing behavior through the real stack
-- Keep e2e tests focused on critical paths, not exhaustive permutations
-- e2e tests should be independent and not depend on execution order
+So browser tests are **few and long**: each walks a whole happy path and passes through the front end's
+JS-heavy parts on the way. Details and edge cases go below the browser. A browser test is right for a
+case that exists only in the browser, and wrong for grinding through cases: a browser iterating through
+a hundred grid configurations, or triggering every validation on a 20-field form, is a disaster that a
+unit or API test runs in milliseconds. "End to end" does not mean a browser test per feature: a new
+feature's journey usually becomes a step in an existing browser journey, and its rules are proven end to
+end through the API. A product with a designed look is not done until its screens have been compared to
+the design; green tests alone do not show that.
 
 ### Project-Specific E2E Configuration
 
@@ -85,14 +101,44 @@ Every feature MUST include e2e tests as part of the implementation — not as a 
 
 - **E2E framework**: `go test driving the real binary/CLI against live local MCP servers (npx @modelcontextprotocol/server-everything, test-servers/*.js)`
 
+## Fast by Design, Not by Budget
+
+A local database inserts hundreds of rows a second on old hardware; the binding resources in a test
+run are usually the browser and memory, not the database. A suite running a few dozen tests a second is
+paying a fixed cost per test (a reset, a sign-in, a process start, a serial run), and that is a design
+problem.
+
+- **Shared data whenever possible.** One read-only seed, loaded once per run, serves every test that
+  only reads.
+- **Helpers that arrange a case in one call.** Test helpers create, through the API or SQL, exactly the
+  rows a test changes, isolated enough that tests run in parallel with no reset: their own rows, or
+  their own tenant where the product has tenancy.
+- **Never set up supporting data through the browser.** Helpers arrange it; the browser drives only the
+  behaviour under test, and signs in by a token except in the test of sign-in itself.
+- **One server and one browser per run**, a fresh browser context per test, tiers in parallel as far as
+  memory allows.
+- **A slow test is redesigned, not skipped or tuned around.** When a test or suite misses a number,
+  compare it with what the binding resource can do first. Ten times or more below that is a design
+  problem: remove the per-test cost. Never restate a time budget from a measured wall, and never write a
+  suite's time budget into a product spec as a requirement whose overrun is a defect.
+
+## A Test Worth Keeping
+
+- Was seen failing before the code made it pass (a test written green proves nothing), and every
+  failure message says what broke
+- May check several results of one action, as long as each check is independent of the others. What
+  hurts is a long dependency chain, where step 6 fails because step 2 left the wrong state. Don't
+  fix that by repeating the same actions in many small tests. Split the chain with setup helpers
+  that put each test straight into the state it starts from. (A browser journey is a chain by
+  design, which is why there are few of them.)
+- Describes behaviour, not implementation, so it survives a refactor
+- Independent and deterministic: any order, any run, no shared mutable state, no sleeps
+- No skipped tests and no assertion that cannot fail (`toBeDefined()`, `assert true`)
+
 ## No Dummy Data
 
-NEVER use dummy placeholder data in tests:
-
-- Use realistic data that represents actual use cases
-- Use factory functions or builders to create test data
-- Test data should exercise edge cases and boundary conditions
-- If a test uses `"foo"`, `"bar"`, `"test123"`, or `"lorem ipsum"`, replace it with realistic values
+- Use realistic data built by factories or helpers, not `"foo"`, `"bar"`, `"test123"` or lorem ipsum
+- Cases include the boundaries and the invalid input, not only the happy path
 
 ## Test Runner Configuration
 
