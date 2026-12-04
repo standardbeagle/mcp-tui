@@ -126,10 +126,11 @@ problem.
 
 - Was seen failing before the code made it pass (a test written green proves nothing), and every
   failure message says what broke
-- May check several results of one action, as long as each check is independent of the others. What
-  hurts is a long dependency chain, where step 6 fails because step 2 left the wrong state. Don't
-  fix that by repeating the same actions in many small tests. Split the chain with setup helpers
-  that put each test straight into the state it starts from. (A browser journey is a chain by
+- May check several results of one action, as long as each check is independent of the others. What hurts is a long dependency chain: one change breaks steps 2 to 8, but the
+  run shows only step 2, so you fix it, rerun, find step 3, and loop six times instead of fixing all
+  six in one pass. Independent tests report every failure at once. Don't buy that independence by
+  repeating the same actions in many small tests. Split the chain with setup helpers that put each
+  test straight into the state it starts from. (A browser journey is a chain by
   design, which is why there are few of them.)
 - Describes behaviour, not implementation, so it survives a refactor
 - Independent and deterministic: any order, any run, no shared mutable state, no sleeps

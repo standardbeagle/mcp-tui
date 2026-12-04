@@ -108,8 +108,9 @@ backend, real database, no mocks of anything the product owns (external APIs rep
 ## Test Quality Rules
 
 - A test may assert several independent results of one behavior; each failure message says what broke
-- No long dependency chains between steps or tests: split them with setup helpers that build the
-  starting state, never by duplicating the same actions across tests
+- No long dependency chains between steps or tests: a chain hides every failure after the first,
+  so one change costs a fix-and-rerun loop per step instead of one pass. Split chains with setup
+  helpers that build the starting state, never by duplicating the same actions across tests
 - Tests describe behavior, not implementation — survive refactoring
 - Tests are independent — pass in any order, no shared mutable state
 - Tests are deterministic — same result every run
