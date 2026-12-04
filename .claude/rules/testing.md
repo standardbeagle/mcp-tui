@@ -156,13 +156,16 @@ over them.
   limit, a TTL, a quota. A scheduled sweep removes what no live run owns, and a resource that keeps
   coming back names the test that leaks it. A temp folder that fills a disk in an afternoon is a
   missing guardrail, not bad luck.
-- **Dependencies are configured for how the tests use them.** A database, queue or service set up
-  for production is wrong for a test run: before a big run, rebuild or defragment the indexes the seed
-  needs, expand the log file and pre-allocate data space so the run never waits on growth, size memory,
-  pools and caches for the run's parallelism, and turn off what a throwaway store does not need
-  (durable flushes, replication, full recovery logging) where the test does not depend on it.
-- **Logging is tuned for the run.** Quiet by default, so a run is not paying to write logs nobody
-  reads; full detail kept for a failing test, so a failure is diagnosable without a rerun.
+- **Dependencies are configured for how the tests use them, and everything not required to debug a
+  failing test is turned off.** A database, queue or service set up for production is wrong for a test
+  run. Before a big run, rebuild or defragment the indexes the seed needs, expand the log file and
+  pre-allocate data space so the run never waits on growth, and size memory, pools and caches for the
+  run's parallelism. Then switch off whatever a failure investigation would not use: durable flushes,
+  replication, full recovery logging, telemetry, background and scheduled jobs, update checks, verbose
+  logging, animations and other work the product does for production users.
+- **Logging keeps what debugging a failure needs and nothing else.** Quiet by default, so a run is not
+  paying to write logs nobody reads; full detail, traces and the screenshot kept for a failing test, so
+  a failure is diagnosable without a rerun.
 - **Memory is tuned, not hoped for.** Measure what each worker, browser and service takes, set the
   parallelism and the services' limits from it, and let the run fail fast with a clear message
   instead of swapping.
